@@ -196,6 +196,36 @@ class TestSmartStreamPlugin(unittest.TestCase):
         self.assertEqual(res["streams"][0]["id"], "main")
         self.assertEqual(res["streams"][1]["protocol"], "flv")
 
+    def test_update_check_and_upgrade(self):
+        import yt_dlp_smartstream_install as inst
+
+        with patch.object(inst, "installed_version", return_value="1.0.0"), \
+             patch.object(inst, "latest_version", return_value="1.1.0"), \
+             patch.object(inst.subprocess, "call", return_value=0) as m_call:
+            self.assertEqual(inst.update(check_only=True), 10)
+            m_call.assert_not_called()
+
+        with patch.object(inst, "installed_version", return_value="1.0.0"), \
+             patch.object(inst, "latest_version", return_value="1.1.0"), \
+             patch.object(inst, "_resolve_plugins_target", return_value=Path("/nonexistent/x/yt_dlp_plugins")), \
+             patch.object(inst.subprocess, "call", return_value=0) as m_call:
+            self.assertEqual(inst.update(), 0)
+            cmd = m_call.call_args_list[0][0][0]
+            self.assertEqual(cmd[1:5], ["-m", "pip", "install", "--upgrade"])
+            self.assertEqual(m_call.call_count, 1)
+
+    def test_update_up_to_date_and_network_error(self):
+        import yt_dlp_smartstream_install as inst
+
+        with patch.object(inst, "installed_version", return_value="1.1.0"), \
+             patch.object(inst, "latest_version", return_value="1.1.0"), \
+             patch.object(inst.subprocess, "call") as m_call:
+            self.assertEqual(inst.update(), 0)
+            m_call.assert_not_called()
+
+        with patch.object(inst, "latest_version", side_effect=OSError("offline")):
+            self.assertEqual(inst.update(), 1)
+
     def test_installer_uninstall_removes_target_root(self):
         import yt_dlp_smartstream_install as inst
 

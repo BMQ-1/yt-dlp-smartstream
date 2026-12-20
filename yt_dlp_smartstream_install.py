@@ -4,10 +4,16 @@ Copies the yt_dlp_plugins modules into yt-dlp's user config plugins directory
 without creating __init__.py files (preserving PEP 420 namespace semantics).
 """
 
+import json
 import os
 import shutil
+import subprocess
 import sys
+import urllib.request
 from pathlib import Path
+
+PACKAGE_NAME = "yt-dlp-smartstream"
+PYPI_JSON_URL = f"https://pypi.org/pypi/{PACKAGE_NAME}/json"
 
 
 def _resolve_plugins_target() -> Path:
@@ -91,9 +97,72 @@ def uninstall() -> Path:
     return plugin_root
 
 
+def installed_version() -> str:
+    try:
+        from importlib.metadata import version
+        return version(PACKAGE_NAME)
+    except Exception:
+        return "unknown"
+
+
+def latest_version(timeout: int = 10) -> str:
+    """Return the latest version published on PyPI (raises on network errors)."""
+    with urllib.request.urlopen(PYPI_JSON_URL, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))["info"]["version"]
+
+
+def _version_key(v: str):
+    parts = []
+    for chunk in v.split("."):
+        digits = "".join(ch for ch in chunk if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts)
+
+
+def update(check_only: bool = False) -> int:
+    """Check PyPI for a newer release; unless check_only, upgrade via pip and refresh the plugin folder.
+
+    Returns 0 when up to date / updated, 10 when check_only finds an update, 1 on error.
+    """
+    current = installed_version()
+    try:
+        latest = latest_version()
+    except Exception as e:
+        print(f"[-] Could not reach PyPI: {e}")
+        return 1
+
+    print(f"Installed: {current}\nLatest:    {latest}")
+    if current != "unknown" and _version_key(latest) <= _version_key(current):
+        print("[i] Already up to date.")
+        return 0
+    if check_only:
+        print(f"[i] Update available. Run: {Path(sys.executable).name} -m pip install -U {PACKAGE_NAME}")
+        return 10
+
+    cmd = [sys.executable, "-m", "pip", "install", "--upgrade", PACKAGE_NAME]
+    print(f"[+] Running: {' '.join(cmd)}")
+    if subprocess.call(cmd) != 0:
+        print("[-] pip upgrade failed.")
+        return 1
+
+    # Refresh the standalone yt-dlp user plugin folder only if it was installed before.
+    if _resolve_plugins_target().parent.exists():
+        print("[+] Refreshing yt-dlp user plugin folder with the new version...")
+        subprocess.call([sys.executable, "-m", "yt_dlp_smartstream_install"])
+    print(f"[SUCCESS] {PACKAGE_NAME} updated to {installed_version()}")
+    return 0
+
+
+def update_main() -> None:
+    sys.exit(update(check_only="--check" in sys.argv[1:]))
+
+
 def main() -> None:
-    if "--uninstall" in sys.argv[1:]:
+    args = sys.argv[1:]
+    if "--uninstall" in args:
         uninstall()
+    elif "--update" in args or "--check" in args:
+        sys.exit(update(check_only="--check" in args))
     else:
         install()
 

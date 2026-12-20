@@ -36,6 +36,15 @@ yt-dlp-smartstream-uninstall
 # (or: yt-dlp-smartstream-install --uninstall)
 ```
 
+## Updating
+
+```bash
+yt-dlp-smartstream-update --check   # only report whether a newer version exists (exit code 10 = update available)
+yt-dlp-smartstream-update           # pip install -U, then refresh the yt-dlp user plugin folder if present
+```
+
+The update is always an explicit command; the plugin never updates itself during a download.
+
 ## Usage
 
 Once installed, `yt-dlp` discovers the plugin automatically:

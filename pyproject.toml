@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "yt-dlp-smartstream"
-version = "1.0.1"
+version = "1.1.0"
 description = "Standalone yt-dlp plugin for resilient TikTok Live/VOD extraction, universal smart:/sniff: stream sniffing, and interrupted live container fixup."
 readme = "README.md"
 license = "MIT"
@@ -41,6 +41,7 @@ dev = ["pytest>=7.0.0"]
 [project.scripts]
 yt-dlp-smartstream-install = "yt_dlp_smartstream_install:main"
 yt-dlp-smartstream-uninstall = "yt_dlp_smartstream_install:uninstall"
+yt-dlp-smartstream-update = "yt_dlp_smartstream_install:update_main"
 
 [project.urls]
 Homepage = "https://github.com/BMQ-1/yt-dlp-smartstream"
