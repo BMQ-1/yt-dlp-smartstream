@@ -1,0 +1,77 @@
+"""
+Cross-platform installer for standalone yt-dlp / yt-dlp.exe binaries.
+Copies the yt_dlp_plugins modules into yt-dlp's user config plugins directory
+without creating __init__.py files (preserving PEP 420 namespace semantics).
+"""
+
+import os
+import shutil
+import sys
+from pathlib import Path
+
+
+def _resolve_plugins_target() -> Path:
+    try:
+        from yt_dlp.utils import get_user_config_dirs
+        config_dirs = [Path(d) for d in get_user_config_dirs("yt-dlp")]
+    except Exception:
+        config_dirs = []
+
+    if os.name == "nt":
+        appdata = os.environ.get("APPDATA")
+        base_dir = (
+            Path(appdata) / "yt-dlp"
+            if appdata
+            else (config_dirs[0] if config_dirs else Path.home() / "AppData" / "Roaming" / "yt-dlp")
+        )
+    else:
+        xdg = os.environ.get("XDG_CONFIG_HOME")
+        base_dir = (
+            Path(xdg) / "yt-dlp"
+            if xdg
+            else (config_dirs[0] if config_dirs else Path.home() / ".config" / "yt-dlp")
+        )
+
+    return base_dir / "plugins" / "smartstream" / "yt_dlp_plugins"
+
+
+def _find_source_plugins_root() -> Path:
+    try:
+        import yt_dlp_plugins
+        for p in getattr(yt_dlp_plugins, "__path__", []):
+            cand = Path(p)
+            if cand.is_dir() and (cand / "extractor" / "smartstream_common.py").is_file():
+                return cand
+    except Exception:
+        pass
+    return Path(__file__).resolve().parent / "yt_dlp_plugins"
+
+
+def install() -> Path:
+    plugins_root = _find_source_plugins_root()
+    if not plugins_root.is_dir():
+        print(f"[-] Source plugins directory not found: {plugins_root}")
+        sys.exit(1)
+
+    target_base = _resolve_plugins_target()
+
+    for sub in ("extractor", "postprocessor"):
+        s_dir = plugins_root / sub
+        t_dir = target_base / sub
+        if s_dir.is_dir():
+            t_dir.mkdir(parents=True, exist_ok=True)
+            for file in s_dir.glob("*.py"):
+                if file.name == "__init__.py":
+                    continue
+                dest_file = t_dir / file.name
+                shutil.copy2(file, dest_file)
+                print(f"[+] Installed plugin module ({sub}): {dest_file}")
+
+    print("\n[SUCCESS] yt-dlp-smartstream installed into yt-dlp user plugins folder:")
+    print(f"Target: {target_base.parent}")
+    print("You can now run standard `yt-dlp` from any terminal!")
+    return target_base.parent
+
+
+if __name__ == "__main__":
+    install()

@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yt-dlp-smartstream"
+version = "2.0.0"
+description = "Standalone yt-dlp plugin for resilient TikTok Live/VOD extraction, universal smart:/sniff: stream sniffing, and interrupted live container fixup."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "BMQ-1" }]
+keywords = [
+    "yt-dlp",
+    "yt-dlp-plugin",
+    "smartstream",
+    "hls",
+    "dash",
+    "livestream",
+    "tiktok",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Multimedia :: Video",
+]
+dependencies = [
+    "yt-dlp>=2024.01.01",
+]
+
+[project.optional-dependencies]
+tls = ["curl_cffi>=0.7.0"]
+browser = ["playwright>=1.40.0"]
+full = [
+    "curl_cffi>=0.7.0",
+    "playwright>=1.40.0",
+]
+dev = ["pytest>=7.0.0"]
+
+[project.scripts]
+yt-dlp-smartstream-install = "yt_dlp_smartstream_install:install"
+
+[project.urls]
+Homepage = "https://github.com/BMQ-1/yt-dlp-smartstream"
+Repository = "https://github.com/BMQ-1/yt-dlp-smartstream"
+Issues = "https://github.com/BMQ-1/yt-dlp-smartstream/issues"
+
+[tool.setuptools]
+py-modules = ["yt_dlp_smartstream_install"]
+
+[tool.setuptools.packages.find]
+include = ["yt_dlp_plugins*"]
+namespaces = true
