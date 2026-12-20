@@ -7,10 +7,17 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# Ensure local standalone package wins over any editable StreamVortex install in site-packages
+# Ensure local standalone package wins over any roaming/editable install
 _REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 if sys.path[0] != _REPO_ROOT:
     sys.path.insert(0, _REPO_ROOT)
+
+# Keep yt_dlp_plugins imports pinned to this repo even if an older copy exists in yt-dlp's roaming plugin dir
+import yt_dlp  # noqa: E402, F401
+sys.meta_path = [f for f in sys.meta_path if type(f).__name__ != "PluginFinder"]
+import yt_dlp_plugins  # noqa: E402
+_LOCAL_PLUGINS_DIR = str(Path(_REPO_ROOT) / "yt_dlp_plugins")
+yt_dlp_plugins.__path__ = [_LOCAL_PLUGINS_DIR]
 
 
 class TestSmartStreamPlugin(unittest.TestCase):
@@ -147,6 +154,13 @@ class TestSmartStreamPlugin(unittest.TestCase):
             self.assertFalse(part_file.exists())
             with _ACTIVE_LOCK:
                 self.assertNotIn(abs_final, _ACTIVE_DOWNLOADS)
+
+    def test_installer_prefers_local_sibling_plugins(self):
+        import yt_dlp_smartstream_install as inst
+
+        target = inst._resolve_plugins_target()
+        src = inst._find_source_plugins_root(target)
+        self.assertEqual(src.resolve(), Path(_LOCAL_PLUGINS_DIR).resolve())
 
 
 if __name__ == "__main__":

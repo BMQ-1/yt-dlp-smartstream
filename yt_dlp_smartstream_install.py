@@ -35,25 +35,31 @@ def _resolve_plugins_target() -> Path:
     return base_dir / "plugins" / "smartstream" / "yt_dlp_plugins"
 
 
-def _find_source_plugins_root() -> Path:
+def _find_source_plugins_root(target_base: Path) -> Path:
+    # Prefer the sibling yt_dlp_plugins directory installed alongside this module
+    sibling = Path(__file__).resolve().parent / "yt_dlp_plugins"
+    if sibling.is_dir() and (sibling / "extractor" / "smartstream_common.py").is_file():
+        return sibling
+    target_resolved = target_base.resolve()
     try:
         import yt_dlp_plugins
         for p in getattr(yt_dlp_plugins, "__path__", []):
             cand = Path(p)
+            if cand.resolve() == target_resolved:
+                continue
             if cand.is_dir() and (cand / "extractor" / "smartstream_common.py").is_file():
                 return cand
     except Exception:
         pass
-    return Path(__file__).resolve().parent / "yt_dlp_plugins"
+    return sibling
 
 
 def install() -> Path:
-    plugins_root = _find_source_plugins_root()
+    target_base = _resolve_plugins_target()
+    plugins_root = _find_source_plugins_root(target_base)
     if not plugins_root.is_dir():
         print(f"[-] Source plugins directory not found: {plugins_root}")
         sys.exit(1)
-
-    target_base = _resolve_plugins_target()
 
     for sub in ("extractor", "postprocessor"):
         s_dir = plugins_root / sub
@@ -64,6 +70,8 @@ def install() -> Path:
                 if file.name == "__init__.py":
                     continue
                 dest_file = t_dir / file.name
+                if file.resolve() == dest_file.resolve():
+                    continue
                 shutil.copy2(file, dest_file)
                 print(f"[+] Installed plugin module ({sub}): {dest_file}")
 

@@ -273,22 +273,22 @@ def launch_tiktok_login_browser(timeout: int = 180, mode: str = "qrcode") -> Dic
 def _load_runtime_context(context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """
     Merges runtime HTTP context (cookies, proxy, user_agent) from lowest to highest priority:
-    1. Saved StreamVortex TikTok cookie vault (~/.streamvortex/tiktok_cookies.json)
-    2. User cookies.txt (~/.streamvortex/cookies.txt or yt-dlp.conf --cookies)
-    3. StreamVortex Studio config (cookies_from_browser / proxy)
+    1. Saved TikTok cookie vault (~/.yt-dlp-smartstream/tiktok_cookies.json)
+    2. User cookies.txt (~/.yt-dlp-smartstream/cookies.txt or yt-dlp.conf --cookies)
+    3. Optional StreamVortex Studio config (cookies_from_browser / proxy)
     4. SMARTSTREAM_CONTEXT env var (passed by yt-dlp bridge)
     5. Explicit `context` dict
     """
     ctx: Dict[str, Any] = {"cookies": {}, "user_agent": DEFAULT_USER_AGENT, "proxy": ""}
 
-    # 1. Saved StreamVortex TikTok cookie vault
+    # 1. Saved TikTok cookie vault
     saved_tk = load_saved_tiktok_cookies()
     if saved_tk:
         ctx["cookies"].update(saved_tk)
 
-    # 2. Local Netscape cookies.txt (~/.streamvortex/cookies.txt, yt-dlp roaming cookies.txt, or CWD)
+    # 2. Local Netscape cookies.txt (~/.yt-dlp-smartstream/cookies.txt, yt-dlp roaming cookies.txt, or CWD)
     cookie_candidates = [
-        Path.home() / ".streamvortex" / "cookies.txt",
+        Path.home() / ".yt-dlp-smartstream" / "cookies.txt",
         Path.cwd() / "cookies.txt",
         Path.cwd() / "tiktok_cookies.txt",
     ]
