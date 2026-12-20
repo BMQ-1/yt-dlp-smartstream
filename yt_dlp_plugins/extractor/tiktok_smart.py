@@ -37,18 +37,9 @@ except Exception:
         )
         HAS_LOCAL_MODULE = True
     except Exception:
-        try:
-            from ytdlp_smartstream.tiktok_resolver import (
-                resolve_tiktok_live,
-                resolve_tiktok_video,
-                TikTokAuthRequiredError,
-                launch_tiktok_login_browser,
-            )
-            HAS_LOCAL_MODULE = True
-        except Exception:
-            TikTokAuthRequiredError = None
-            launch_tiktok_login_browser = None
-            HAS_LOCAL_MODULE = False
+        TikTokAuthRequiredError = None
+        launch_tiktok_login_browser = None
+        HAS_LOCAL_MODULE = False
 
 try:
     from . import smartstream_common as C

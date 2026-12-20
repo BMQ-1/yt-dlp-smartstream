@@ -39,7 +39,8 @@ full = [
 dev = ["pytest>=7.0.0"]
 
 [project.scripts]
-yt-dlp-smartstream-install = "yt_dlp_smartstream_install:install"
+yt-dlp-smartstream-install = "yt_dlp_smartstream_install:main"
+yt-dlp-smartstream-uninstall = "yt_dlp_smartstream_install:uninstall"
 
 [project.urls]
 Homepage = "https://github.com/BMQ-1/yt-dlp-smartstream"

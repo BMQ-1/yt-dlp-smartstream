@@ -51,7 +51,12 @@ def is_ad_or_tracker(url: str) -> bool:
     return any(keyword in url_lower for keyword in IGNORE_KEYWORDS)
 
 
-def sniff_static(url: str, custom_headers: Optional[Dict[str, str]] = None) -> Optional[SniffedStream]:
+def sniff_static(
+    url: str,
+    custom_headers: Optional[Dict[str, str]] = None,
+    proxy: Optional[str] = None,
+    ignore_https_errors: bool = False,
+) -> Optional[SniffedStream]:
     """
     Tier 1: Fast static regex scan of page content for .m3u8 / .flv / .mpd.
     Returns SniffedStream if found, otherwise None.
@@ -74,7 +79,14 @@ def sniff_static(url: str, custom_headers: Optional[Dict[str, str]] = None) -> O
 
     req = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=8) as resp:
+        handlers = []
+        if proxy:
+            handlers.append(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
+        if ignore_https_errors:
+            import ssl
+            handlers.append(urllib.request.HTTPSHandler(context=ssl._create_unverified_context()))
+        opener = urllib.request.build_opener(*handlers) if handlers else urllib.request.build_opener()
+        with opener.open(req, timeout=8) as resp:
             html = resp.read().decode("utf-8", errors="ignore")
 
             # Extract HTML title or OpenGraph title
@@ -120,7 +132,10 @@ def sniff_dynamic(
     timeout: int = 15,
     block_resources: bool = True,
     headless: bool = True,
-    user_agent: str = DEFAULT_USER_AGENT
+    user_agent: str = DEFAULT_USER_AGENT,
+    proxy: Optional[str] = None,
+    no_sandbox: bool = False,
+    ignore_https_errors: bool = False,
 ) -> Optional[SniffedStream]:
     """
     Tier 2: Playwright CDP network sniffer.
@@ -135,19 +150,21 @@ def sniff_dynamic(
     page_title = None
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(
-            headless=headless,
-            args=[
-                "--no-sandbox",
-                "--disable-dev-shm-usage",
-                "--disable-blink-features=AutomationControlled",
-                "--mute-audio"
-            ]
-        )
+        launch_args = [
+            "--disable-dev-shm-usage",
+            "--disable-blink-features=AutomationControlled",
+            "--mute-audio"
+        ]
+        if no_sandbox:
+            launch_args.insert(0, "--no-sandbox")
+        launch_kwargs = {"headless": headless, "args": launch_args}
+        if proxy:
+            launch_kwargs["proxy"] = {"server": proxy}
+        browser = p.chromium.launch(**launch_kwargs)
         context = browser.new_context(
             user_agent=user_agent,
             viewport={"width": 1280, "height": 720},
-            ignore_https_errors=True
+            ignore_https_errors=ignore_https_errors
         )
         page = context.new_page()
 
@@ -283,7 +300,11 @@ def sniff_dynamic(
 def smart_sniff(
     url: str,
     timeout: int = 15,
-    force_dynamic: bool = False
+    force_dynamic: bool = False,
+    user_agent: Optional[str] = None,
+    proxy: Optional[str] = None,
+    no_sandbox: bool = False,
+    ignore_https_errors: bool = False,
 ) -> Optional[SniffedStream]:
     """
     High-level entry point:
@@ -318,8 +339,21 @@ def smart_sniff(
     except Exception:
         pass
     if not force_dynamic:
-        static_result = sniff_static(url)
+        static_headers = {"User-Agent": user_agent} if user_agent else None
+        static_result = sniff_static(
+            url,
+            custom_headers=static_headers,
+            proxy=proxy,
+            ignore_https_errors=ignore_https_errors,
+        )
         if static_result:
             return static_result
 
-    return sniff_dynamic(url, timeout=timeout)
+    return sniff_dynamic(
+        url,
+        timeout=timeout,
+        user_agent=user_agent or DEFAULT_USER_AGENT,
+        proxy=proxy,
+        no_sandbox=no_sandbox,
+        ignore_https_errors=ignore_https_errors,
+    )

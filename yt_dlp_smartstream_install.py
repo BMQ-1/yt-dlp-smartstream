@@ -81,5 +81,22 @@ def install() -> Path:
     return target_base.parent
 
 
+def uninstall() -> Path:
+    plugin_root = _resolve_plugins_target().parent
+    if plugin_root.exists():
+        shutil.rmtree(plugin_root)
+        print(f"[+] Removed yt-dlp-smartstream plugin folder: {plugin_root}")
+    else:
+        print(f"[i] No plugin folder found at: {plugin_root}")
+    return plugin_root
+
+
+def main() -> None:
+    if "--uninstall" in sys.argv[1:]:
+        uninstall()
+    else:
+        install()
+
+
 if __name__ == "__main__":
-    install()
+    main()

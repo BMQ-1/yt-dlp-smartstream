@@ -136,7 +136,7 @@ def parse_netscape_cookies_file(path: Path) -> Dict[str, str]:
 
 
 def load_saved_tiktok_cookies(path: Optional[Path] = None) -> Dict[str, str]:
-    """Loads saved TikTok cookies from ~/.streamvortex/tiktok_cookies.json."""
+    """Loads saved TikTok cookies from ~/.yt-dlp-smartstream/tiktok_cookies.json."""
     target = Path(path) if path else TIKTOK_COOKIES_FILE
     try:
         if not target.exists():
@@ -152,7 +152,7 @@ def load_saved_tiktok_cookies(path: Optional[Path] = None) -> Dict[str, str]:
 
 
 def save_tiktok_cookies(cookies: Dict[str, str], path: Optional[Path] = None) -> Path:
-    """Persists TikTok cookies dict to ~/.streamvortex/tiktok_cookies.json."""
+    """Persists TikTok cookies dict to ~/.yt-dlp-smartstream/tiktok_cookies.json."""
     target = Path(path) if path else TIKTOK_COOKIES_FILE
     target.parent.mkdir(parents=True, exist_ok=True)
     clean = {str(k): str(v) for k, v in (cookies or {}).items() if k and v}
@@ -166,6 +166,11 @@ def save_tiktok_cookies(cookies: Dict[str, str], path: Optional[Path] = None) ->
         "cookies": clean,
     }
     target.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    if os.name != "nt":
+        try:
+            os.chmod(target, 0o600)
+        except OSError:
+            pass
     return target
 
 
@@ -207,7 +212,7 @@ def launch_tiktok_login_browser(timeout: int = 180, mode: str = "qrcode") -> Dic
     """
     Opens a visible Chromium persistent window on TikTok login (default QR scan view) so the user
     can sign in once (bypassing Windows 11 DPAPI Edge/Chrome encryption). Captures sessionid & all
-    TikTok cookies into ~/.streamvortex/tiktok_cookies.json automatically as soon as login completes.
+    TikTok cookies into ~/.yt-dlp-smartstream/tiktok_cookies.json automatically as soon as login completes.
     """
     try:
         from playwright.sync_api import sync_playwright
@@ -274,10 +279,9 @@ def _load_runtime_context(context: Optional[Dict[str, Any]] = None) -> Dict[str,
     """
     Merges runtime HTTP context (cookies, proxy, user_agent) from lowest to highest priority:
     1. Saved TikTok cookie vault (~/.yt-dlp-smartstream/tiktok_cookies.json)
-    2. User cookies.txt (~/.yt-dlp-smartstream/cookies.txt or yt-dlp.conf --cookies)
-    3. Optional StreamVortex Studio config (cookies_from_browser / proxy)
-    4. SMARTSTREAM_CONTEXT env var (passed by yt-dlp bridge)
-    5. Explicit `context` dict
+    2. User cookies.txt (~/.yt-dlp-smartstream/cookies.txt, yt-dlp roaming cookies.txt, or CWD)
+    3. SMARTSTREAM_CONTEXT env var (passed by yt-dlp bridge)
+    4. Explicit `context` dict
     """
     ctx: Dict[str, Any] = {"cookies": {}, "user_agent": DEFAULT_USER_AGENT, "proxy": ""}
 
@@ -301,43 +305,7 @@ def _load_runtime_context(context: Optional[Dict[str, Any]] = None) -> Dict[str,
         if cpath.exists() and cpath.is_file():
             ctx["cookies"].update(parse_netscape_cookies_file(cpath))
 
-    # 3. Optional StreamVortex config & yt-dlp.conf fallback for proxy / cookies / browser cookies
-    try:
-        try:
-            from .config import get_config, find_ytdlp_conf
-        except Exception:
-            try:
-                from ytdlp_smartstream.config import get_config, find_ytdlp_conf
-            except Exception:
-                get_config = None
-                find_ytdlp_conf = None
-        if find_ytdlp_conf:
-            conf_path = find_ytdlp_conf()
-            if conf_path and Path(conf_path).exists():
-                for line in Path(conf_path).read_text(encoding="utf-8", errors="ignore").splitlines():
-                    stripped = line.strip()
-                    if stripped.startswith("--cookies ") and not stripped.startswith("--cookies-from-browser"):
-                        cfile = stripped[len("--cookies "):].strip().strip('"').strip("'")
-                        if cfile:
-                            ctx["cookies"].update(parse_netscape_cookies_file(Path(cfile)))
-        if get_config:
-            cfg = get_config()
-            if cfg.get("proxy"):
-                ctx["proxy"] = str(cfg["proxy"]).strip()
-            browser_name = (cfg.get("cookies_from_browser") or "").strip().lower()
-            if not ctx["cookies"].get("sessionid") and browser_name and browser_name != "none":
-                try:
-                    from yt_dlp.cookies import extract_cookies_from_browser
-                    jar = extract_cookies_from_browser(browser_name)
-                    for c in jar:
-                        if "tiktok.com" in (c.domain or ""):
-                            ctx["cookies"][c.name] = c.value
-                except Exception:
-                    pass
-    except Exception:
-        pass
-
-    # 4. SMARTSTREAM_CONTEXT env var
+    # 3. SMARTSTREAM_CONTEXT env var
     raw_env = os.environ.get("SMARTSTREAM_CONTEXT", "").strip()
     if raw_env:
         try:
@@ -1153,7 +1121,6 @@ def resolve_tiktok_live_browser(
 
     with sync_playwright() as p:
         common_args = [
-            "--no-sandbox",
             "--disable-dev-shm-usage",
             "--disable-blink-features=AutomationControlled",
             "--mute-audio",
@@ -1538,7 +1505,7 @@ def resolve_tiktok_video(
     try:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-blink-features=AutomationControlled"])
+            browser = p.chromium.launch(headless=True, args=["--disable-blink-features=AutomationControlled"])
             b_context = browser.new_context(user_agent=ctx_cfg["user_agent"])
             page = b_context.new_page()
             page.route("**/*.{png,jpg,jpeg,gif,webp,svg,woff,woff2,ttf,css}", lambda r: r.abort())

@@ -30,6 +30,10 @@ Standalone PyInstaller `yt-dlp` binaries do not scan Python `site-packages`. Aft
 
 ```bash
 yt-dlp-smartstream-install
+
+# To remove it later
+yt-dlp-smartstream-uninstall
+# (or: yt-dlp-smartstream-install --uninstall)
 ```
 
 ## Usage
@@ -60,6 +64,10 @@ yt-dlp --use-postprocessor "SmartStreamFixup:when=after_move;force=true" "<url>"
 | `fixup` | `on` | Auto-register `SmartStreamFixupPP` |
 | `auth` | `fail` | Auth-gate behavior: `fail` (non-interactive), `auto` (prompt on TTY), or `interactive` (launch QR login browser) |
 | `live` | `auto` | Force `yes` / `no` / `auto` live detection for `smart:` |
+| `no_sandbox` | `off` | Opt in to Chromium `--no-sandbox` when sniffing (e.g. root Linux Docker) |
+| `insecure` | `off` | Opt in to ignore TLS certificate errors when sniffing local/self-signed streams |
+
+> **Cookies & Privacy:** Using `--extractor-args "smartstream:auth=interactive"` stores captured TikTok session cookies locally in plaintext JSON at `~/.yt-dlp-smartstream/tiktok_cookies.json` (owner-only `0600` permissions on Linux/macOS). Cookies are only sent to TikTok (or your configured proxy).
 
 ## License
 

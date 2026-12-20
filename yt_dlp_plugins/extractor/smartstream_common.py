@@ -156,8 +156,8 @@ def run_bridge(ie, url, timeout):
     import importlib.util
     if importlib.util.find_spec('ytdlp_smartstream') is None:
         raise BridgeError(
-            'StreamVortex bridge (ytdlp_smartstream) is not installed; '
-            'install streamvortex or use direct stream URLs.')
+            'Optional external bridge (ytdlp_smartstream) is not installed; '
+            'use in-process plugin modules or direct stream URLs.')
     py = _find_python()
     if not py:
         raise BridgeError('No Python interpreter found for the bridge; set SMARTSTREAM_PYTHON')

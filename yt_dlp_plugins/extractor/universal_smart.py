@@ -9,6 +9,8 @@ Options (--extractor-args "smartstream:key=value;..."):
   live=auto|yes|no  force live/VOD handling (auto checks #EXT-X-ENDLIST)
   container=mp4|ts  save live HLS as .mp4 (auto-fixed) or raw .ts
   fixup=on|off      auto-register the MPEG-TS/FLV fix-up postprocessor
+  no_sandbox=on|off opt in to Chromium --no-sandbox (e.g. root Docker)
+  insecure=on|off   opt in to ignore TLS certificate errors when sniffing
 """
 import urllib.parse
 
@@ -65,16 +67,44 @@ class UniversalSmartIE(InfoExtractor):
             }
 
         if HAS_LOCAL_MODULE:
+            ctx = C._context(self, target_url)
             try:
-                sniffed = smart_sniff(target_url, timeout=timeout)
+                sniffed = smart_sniff(
+                    target_url,
+                    timeout=timeout,
+                    user_agent=ctx.get('user_agent'),
+                    proxy=ctx.get('proxy'),
+                    no_sandbox=C.flag(self, 'no_sandbox', False),
+                    ignore_https_errors=C.flag(self, 'insecure', False),
+                )
             except Exception as e:
                 raise ExtractorError(f'Sniffer error: {e}', expected=True, cause=e)
             if not sniffed or not getattr(sniffed, 'url', None):
                 raise ExtractorError(f'Could not detect any active stream on {target_url}',
                                      expected=True)
-            stype = str(C.pick(sniffed, 'stream_type', default='hls')).lower()
+            primary_type = str(C.pick(sniffed, 'stream_type', default='hls')).lower()
+            candidates = [{'url': sniffed.url, 'type': primary_type}]
+            for extra in (getattr(sniffed, 'all_streams', None) or []):
+                if isinstance(extra, dict) and extra.get('url'):
+                    candidates.append({
+                        'url': extra['url'],
+                        'type': str(extra.get('type') or primary_type).lower(),
+                    })
+            seen = set()
+            streams = []
+            for idx, cand in enumerate(candidates):
+                if cand['url'] in seen:
+                    continue
+                seen.add(cand['url'])
+                sid = 'main' if idx == 0 else f"{cand['type']}-{idx}"
+                streams.append({
+                    'id': sid,
+                    'url': cand['url'],
+                    'protocol': cand['type'],
+                    'ext': cand['type'],
+                })
             return {
-                'streams': [{'id': 'main', 'url': sniffed.url, 'protocol': stype, 'ext': stype}],
+                'streams': streams,
                 'title': C.pick(sniffed, 'page_title'),
                 'headers': C.pick(sniffed, 'headers') or {},
             }

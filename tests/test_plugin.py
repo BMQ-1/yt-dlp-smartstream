@@ -162,6 +162,52 @@ class TestSmartStreamPlugin(unittest.TestCase):
         src = inst._find_source_plugins_root(target)
         self.assertEqual(src.resolve(), Path(_LOCAL_PLUGINS_DIR).resolve())
 
+    def test_universal_ie_forwards_context_flags_and_all_streams(self):
+        from yt_dlp_plugins.extractor import smartstream_common as C, smartstream_sniffer as ss, universal_smart as us
+
+        ie = us.UniversalSmartIE()
+        fake_sniff = ss.SniffedStream(
+            url="https://cdn.example.com/master.m3u8",
+            stream_type="hls",
+            page_title="Demo",
+            headers={"Referer": "https://example.com/"},
+            all_streams=[
+                {"url": "https://cdn.example.com/master.m3u8", "type": "hls"},
+                {"url": "https://cdn.example.com/backup.flv", "type": "flv"},
+            ],
+        )
+        with patch.object(C, "_context", return_value={"user_agent": "TestUA", "proxy": "http://127.0.0.1:8080"}), \
+             patch.object(C, "flag", side_effect=lambda _ie, key, default=True: key == "no_sandbox"), \
+             patch.object(us, "smart_sniff", return_value=fake_sniff) as m_sniff:
+            res = ie._sniff("https://example.com/live/demo", timeout=12)
+
+        m_sniff.assert_called_once_with(
+            "https://example.com/live/demo",
+            timeout=12,
+            user_agent="TestUA",
+            proxy="http://127.0.0.1:8080",
+            no_sandbox=True,
+            ignore_https_errors=False,
+        )
+        self.assertEqual([s["url"] for s in res["streams"]], [
+            "https://cdn.example.com/master.m3u8",
+            "https://cdn.example.com/backup.flv",
+        ])
+        self.assertEqual(res["streams"][0]["id"], "main")
+        self.assertEqual(res["streams"][1]["protocol"], "flv")
+
+    def test_installer_uninstall_removes_target_root(self):
+        import yt_dlp_smartstream_install as inst
+
+        with tempfile.TemporaryDirectory() as td:
+            fake_plugins = Path(td) / "plugins" / "smartstream" / "yt_dlp_plugins"
+            fake_plugins.mkdir(parents=True)
+            (fake_plugins / "dummy.py").write_text("# test\n", encoding="utf-8")
+            with patch.object(inst, "_resolve_plugins_target", return_value=fake_plugins):
+                removed = inst.uninstall()
+            self.assertEqual(removed, fake_plugins.parent)
+            self.assertFalse(fake_plugins.parent.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
